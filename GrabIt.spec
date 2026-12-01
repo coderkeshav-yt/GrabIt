@@ -1,8 +1,9 @@
 # -*- mode: python ; coding: utf-8 -*-
+# SPDX-License-Identifier: GPL-3.0-or-later
 from pathlib import Path
 import sys
 
-from PyInstaller.utils.hooks import collect_data_files
+from PyInstaller.utils.hooks import collect_data_files, collect_submodules
 
 root = Path(SPECPATH)
 ffmpeg_dir = root / 'ffmpeg'
@@ -17,6 +18,18 @@ if node.is_file():
 
 datas = [(str(root / 'GrabIt.ico'), '.')]
 datas += collect_data_files('customtkinter')
+datas += collect_data_files('certifi')
+datas += collect_data_files('yt_dlp')
+datas += collect_data_files('yt_dlp_ejs')
+
+hiddenimports = [
+    'brotli',
+    'Cryptodome',
+    'mutagen',
+    'websockets',
+    *collect_submodules('yt_dlp_ejs'),
+    *collect_submodules('yt_dlp.extractor.youtube.jsc'),
+]
 
 
 a = Analysis(
@@ -24,7 +37,7 @@ a = Analysis(
     pathex=[],
     binaries=binaries,
     datas=datas,
-    hiddenimports=[],
+    hiddenimports=hiddenimports,
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
@@ -45,3 +58,4 @@ else:
         name='GrabIt', icon=str(root / 'GrabIt.ico') if sys.platform == 'win32' else None,
         console=False, upx=False,
     )
+

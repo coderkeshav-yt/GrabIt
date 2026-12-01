@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Local media conversion using the same FFmpeg installation as downloads."""
 
 import json

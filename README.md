@@ -16,7 +16,6 @@ GrabIt is a desktop downloader powered by yt-dlp. Preview a video, choose a pres
 - Select **Preview** to see the title, duration, thumbnail, and available video formats. Format sizes are approximate and refer to the video stream before audio is added.
 - Select **Playlist** to pick individual videos and give each a quality preset. The playlist dialog can number files and optionally replace existing files.
 - Use **Queue → Add links** to add several URLs. **Pause queue** stops new jobs from starting. An active download can also be paused, cancelled, or retried. Resuming can reuse partial downloads where the source and transfer protocol support it.
-- Use **Up** and **Down** to change the order of waiting jobs. Unfinished jobs are saved locally and restored in a paused queue when you reopen GrabIt. Select **Resume queue** to continue.
 - Use **Convert a file**, convert from the **Library**, or enable conversion on a download. GrabIt keeps the source and creates an H.264 MP4, reusing compatible streams where possible.
 
 ## YouTube account and updates
@@ -24,6 +23,8 @@ GrabIt is a desktop downloader powered by yt-dlp. Preview a video, choose a pres
 In **Preferences**, open YouTube in your browser to sign in, then opt in to using its cookies or select a Netscape-format cookies file you already have. Some browsers restrict cookie access on certain systems. Only the browser choice or file path is saved. Treat exported cookies as account credentials.
 
 If your yt-dlp setup requires a [Proof of Origin token](https://github.com/yt-dlp/yt-dlp/wiki/PO-Token-Guide), you can enter a token in yt-dlp's `CLIENT.CONTEXT+TOKEN` form for the current session. A supported provider can also be installed using yt-dlp's normal plugin mechanism. **Check for updates** compares the installed versions against GrabIt's releases and yt-dlp's published version.
+
+> **Security & redaction:** Exported cookie files and PO tokens are account credentials—never attach them to issues or pull requests, and redact any tokens, cookie paths, or personal paths before sharing logs or diagnostics. To report a security vulnerability privately, see [SECURITY.md](SECURITY.md).
 
 ## Run from source
 
@@ -37,7 +38,7 @@ python -m venv .venv
 
 On macOS or Linux, use `python3 -m venv .venv` and `.venv/bin/python` for the equivalent commands. Linux also needs the distribution's Tk package and a graphical session.
 
-Quality, destination, appearance, queued jobs, and recent downloads are stored locally in `%LOCALAPPDATA%\GrabIt\profile.json` on Windows, `~/Library/Application Support/GrabIt/profile.json` on macOS, and `$XDG_CONFIG_HOME/GrabIt/profile.json` (default `~/.config`) on Linux.
+Quality, destination, appearance, and recent downloads are stored locally in `%LOCALAPPDATA%\GrabIt\profile.json` on Windows, `~/Library/Application Support/GrabIt/profile.json` on macOS, and `$XDG_CONFIG_HOME/GrabIt/profile.json` (default `~/.config`) on Linux.
 
 ## Test
 
@@ -57,3 +58,11 @@ The tests run against a local HTTP server and cover metadata, transfers, cancell
 Build on the target operating system. PyInstaller writes `dist\GrabIt.exe` on Windows, `dist/GrabIt.app` on macOS, or `dist/GrabIt` on Linux. If both native executables are present in `ffmpeg/`, PyInstaller bundles them. A clean checkout uses FFmpeg and FFprobe from PATH. You can optionally bundle a native Node.js executable at `runtime/node.exe` on Windows or `runtime/node` on macOS and Linux.
 
 Windows Smart App Control may block a locally built, unsigned EXE. If it does, run from source while you arrange signing with a certificate trusted by Windows. Distribute builds through release artifacts, and include the applicable FFmpeg license and source notices if you redistribute a bundled FFmpeg build.
+
+## Community
+
+GrabIt follows the [Contributor Covenant Code of Conduct](CODE_OF_CONDUCT.md). Please read it before participating; reports can be sent to the contact listed there.
+
+## License
+
+GrabIt is licensed under the GNU General Public License v3.0 or later; see [LICENSE](LICENSE) for the full text. Third-party dependencies and optional external tools are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

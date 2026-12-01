@@ -6,3 +6,6 @@ __pycache__/
 /dist/
 /ffmpeg/
 /runtime/
+
+# Local planning notes (working document, not published)
+/Plan.md

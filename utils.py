@@ -49,6 +49,11 @@ def get_profile_path() -> Path:
     return base / "GrabIt" / "profile.json"
 
 
+def get_jobs_path() -> Path:
+    """Return the saved queue file, next to the profile."""
+    return get_profile_path().with_name("jobs.json")
+
+
 def open_local_path(path: Path) -> None:
     if not path.exists():
         raise FileNotFoundError(path)
