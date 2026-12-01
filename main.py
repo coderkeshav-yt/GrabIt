@@ -19,7 +19,7 @@ from PIL import Image, ImageDraw, ImageOps
 
 import engine
 import updater
-from jobs import Job
+from jobs import Job, load_jobs, move_waiting
 from media_tools import convert_to_h264
 from utils import get_downloads_folder, get_profile_path, open_local_path, resource_path
 
@@ -167,13 +167,14 @@ class GrabItApp(ctk.CTk):
         self.preview_id = 0
         self.source_formats = {}
         self.preview_image = None
-        self.jobs: list[Job] = []
+        self.jobs = saved["queue"]
         self.active_job: Job | None = None
-        self.queue_paused = False
+        self.queue_paused = saved["queue_paused"] or any(job.state == "Waiting" for job in self.jobs)
         self.output: Path | None = None
 
         self._build_ui()
-        self._navigate("New download")
+        self._refresh_queue()
+        self._navigate("Queue" if self.jobs else "New download")
         modifier = "Command" if sys.platform == "darwin" else "Control"
         self.bind(f"<{modifier}-l>", self._focus_link)
         self.protocol("WM_DELETE_WINDOW", self._on_close)
@@ -198,6 +199,8 @@ class GrabItApp(ctk.CTk):
             "appearance": appearance if appearance in ("Light", "Dark", "System") else "Light",
             "cookie_file": cookie_file if isinstance(cookie_file, str) else "",
             "cookie_browser": cookie_browser if cookie_browser in BROWSERS else "None",
+            "queue": load_jobs(saved.get("queue")),
+            "queue_paused": saved.get("queue_paused") is True,
             "history": [
                 entry for entry in history
                 if isinstance(entry, dict) and all(
@@ -214,6 +217,8 @@ class GrabItApp(ctk.CTk):
             temp.write_text(json.dumps({
                 "folder": str(self.folder), "format": self.default_format, "history": self.history,
                 "appearance": self.appearance, "cookie_file": self.cookie_file, "cookie_browser": self.cookie_browser,
+                "queue": [job.to_record() for job in self.jobs if job.state != "Complete"],
+                "queue_paused": self.queue_paused,
             }, ensure_ascii=False, indent=2), encoding="utf-8")
             temp.replace(self.profile_path)
         except OSError:
@@ -419,8 +424,12 @@ class GrabItApp(ctk.CTk):
         self.pause_button = button(actions, "Pause queue", self._toggle_queue)
         self.pause_button.pack(side="left", padx=(0, 6))
         button(actions, "Clear finished", self._clear_jobs).pack(side="right")
-        self.queue_status = label(page, "", 13, color=MUTED)
-        self.queue_status.grid(row=2, column=0, sticky="w", pady=(0, 5))
+        summary = ctk.CTkFrame(page, fg_color="transparent")
+        summary.grid(row=2, column=0, sticky="ew", pady=(0, 5))
+        self.queue_status = label(summary, "", 13, color=MUTED)
+        self.queue_status.pack(side="left")
+        self.queue_save_status = label(summary, "", 12, color=ERROR)
+        self.queue_save_status.pack(side="right")
         page.grid_rowconfigure(3, weight=1)
         self.queue_list = ctk.CTkScrollableFrame(
             page, fg_color=SURFACE, corner_radius=13, border_width=1, border_color=BORDER
@@ -880,6 +889,7 @@ class GrabItApp(ctk.CTk):
 
     def _enqueue(self, jobs, *, show_queue=False):
         self.jobs.extend(jobs)
+        self._save_queue()
         if show_queue:
             self._navigate("Queue")
         else:
@@ -889,6 +899,7 @@ class GrabItApp(ctk.CTk):
     def _refresh_queue(self):
         pending = sum(job.state == "Waiting" for job in self.jobs)
         self.queue_status.configure(text=f"{pending} waiting" + (" · Queue paused" if self.queue_paused else ""))
+        self.pause_button.configure(text="Resume queue" if self.queue_paused else "Pause queue")
         if self.pages["Queue"].winfo_ismapped():
             self._render_queue()
 
@@ -896,6 +907,7 @@ class GrabItApp(ctk.CTk):
         for child in self.queue_list.winfo_children():
             child.destroy()
         self.queue_active_label = None
+        waiting = [job for job in self.jobs if job.state == "Waiting"]
         if not self.jobs:
             label(self.queue_list, "No queued downloads", 16, bold=True).grid(row=0, column=0, padx=14, pady=12, sticky="w")
         for index, job in enumerate(self.jobs):
@@ -920,28 +932,52 @@ class GrabItApp(ctk.CTk):
                 if self.cancelling:
                     cancel.configure(state="disabled")
             elif job.state == "Waiting":
-                button(row, "Remove", lambda item=job: self._remove_job(item), width=72).grid(row=0, column=2, rowspan=2, padx=9)
+                for column, (text, step, enabled) in enumerate((
+                    ("Up", -1, job is not waiting[0]), ("Down", 1, job is not waiting[-1]),
+                ), start=1):
+                    control = button(row, text, lambda item=job, direction=step: self._move_job(item, direction), width=53)
+                    control.grid(row=0, column=column, rowspan=2, padx=(0, 4))
+                    if not enabled:
+                        control.configure(state="disabled")
+                button(row, "Remove", lambda item=job: self._remove_job(item), width=72).grid(
+                    row=0, column=3, rowspan=2, padx=(0, 9)
+                )
             elif job.state in ("Failed", "Cancelled"):
                 status.configure(text=job.message or job.state)
                 button(row, "Retry", lambda item=job: self._retry_job(item), width=72).grid(row=0, column=2, rowspan=2, padx=9)
 
+    def _save_queue(self):
+        saved = self._save_profile()
+        self.queue_save_status.configure(text="" if saved else "Could not save the queue on this device.")
+        if not saved and self.pages["New download"].winfo_ismapped():
+            self.status_detail.configure(text="Could not save the queue on this device.", text_color=ERROR)
+        return saved
+
+    def _move_job(self, job, step):
+        if move_waiting(self.jobs, job, step):
+            self._save_queue()
+            self._refresh_queue()
+
     def _remove_job(self, job):
         self.jobs.remove(job)
+        self._save_queue()
         self._refresh_queue()
 
     def _retry_job(self, job):
         job.cancelled.clear()
         job.state, job.message, job.progress = "Waiting", "", 0
+        self._save_queue()
         self._refresh_queue()
         self._start_next()
 
     def _clear_jobs(self):
         self.jobs = [job for job in self.jobs if job is self.active_job or job.state == "Waiting"]
+        self._save_queue()
         self._refresh_queue()
 
     def _toggle_queue(self):
         self.queue_paused = not self.queue_paused
-        self.pause_button.configure(text="Resume queue" if self.queue_paused else "Pause queue")
+        self._save_queue()
         self._refresh_queue()
         self._start_next()
 
@@ -955,7 +991,7 @@ class GrabItApp(ctk.CTk):
 
     def _status(self, state, detail="", color=INK):
         self.status_label.configure(text=state, text_color=color)
-        self.status_detail.configure(text=detail)
+        self.status_detail.configure(text=detail, text_color=MUTED)
 
     def _set_busy(self, busy):
         self.busy = busy
@@ -1076,8 +1112,6 @@ class GrabItApp(ctk.CTk):
                 self.history = [{
                     "path": str(self.output), "format": quality, "date": datetime.now().strftime("%d %b %Y, %H:%M"),
                 }] + [entry for entry in self.history if entry["path"] != str(self.output)][:49]
-                if not self._save_profile():
-                    detail += " · Could not save to Library"
                 if self.pages["Library"].winfo_ismapped():
                     self._render_library()
             self._status(message.rstrip("."), detail, SUCCESS)
@@ -1096,6 +1130,7 @@ class GrabItApp(ctk.CTk):
                     self._status("Download cancelled")
                 else:
                     self._status("Download failed", message, ERROR)
+        self._save_queue()
         self._refresh_queue()
 
     def _cancel_download(self):
@@ -1125,6 +1160,8 @@ class GrabItApp(ctk.CTk):
     def _on_close(self):
         if self.busy:
             self.close_pending = True
+            if self.active_job is not None and not self.cancelling:
+                self.active_job.pause_requested = True
             self._cancel_download()
         else:
             self.destroy()

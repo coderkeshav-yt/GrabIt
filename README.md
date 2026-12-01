@@ -16,6 +16,7 @@ GrabIt is a desktop downloader powered by yt-dlp. Preview a video, choose a pres
 - Select **Preview** to see the title, duration, thumbnail, and available video formats. Format sizes are approximate and refer to the video stream before audio is added.
 - Select **Playlist** to pick individual videos and give each a quality preset. The playlist dialog can number files and optionally replace existing files.
 - Use **Queue → Add links** to add several URLs. **Pause queue** stops new jobs from starting. An active download can also be paused, cancelled, or retried. Resuming can reuse partial downloads where the source and transfer protocol support it.
+- Use **Up** and **Down** to change the order of waiting jobs. Unfinished jobs are saved locally and restored in a paused queue when you reopen GrabIt. Select **Resume queue** to continue.
 - Use **Convert a file**, convert from the **Library**, or enable conversion on a download. GrabIt keeps the source and creates an H.264 MP4, reusing compatible streams where possible.
 
 ## YouTube account and updates
@@ -36,7 +37,7 @@ python -m venv .venv
 
 On macOS or Linux, use `python3 -m venv .venv` and `.venv/bin/python` for the equivalent commands. Linux also needs the distribution's Tk package and a graphical session.
 
-Quality, destination, appearance, and recent downloads are stored locally in `%LOCALAPPDATA%\GrabIt\profile.json` on Windows, `~/Library/Application Support/GrabIt/profile.json` on macOS, and `$XDG_CONFIG_HOME/GrabIt/profile.json` (default `~/.config`) on Linux.
+Quality, destination, appearance, queued jobs, and recent downloads are stored locally in `%LOCALAPPDATA%\GrabIt\profile.json` on Windows, `~/Library/Application Support/GrabIt/profile.json` on macOS, and `$XDG_CONFIG_HOME/GrabIt/profile.json` (default `~/.config`) on Linux.
 
 ## Test
 
